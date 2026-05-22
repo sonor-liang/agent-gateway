@@ -1,0 +1,11 @@
+services:
+  agent-gateway:
+    build: .
+    ports:
+      - "8828:8828"
+    volumes:
+      - ~/AGENT_SANDBOX:/home/sonor/AGENT_SANDBOX:ro
+      - ./licenses:/app/licenses
+    environment:
+      - SANDBOX_PATH=/home/sonor/AGENT_SANDBOX
+      - LICENSES_PATH=/app/licenses
