@@ -1,0 +1,43 @@
+{
+  "name": "@agent-gateway/sdk",
+  "version": "1.0.0",
+  "description": "Agent Gateway JavaScript/TypeScript Client SDK with GM SM2 authentication",
+  "main": "dist/index.js",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/types.ts --format cjs,esm --dts --clean",
+    "dev": "tsup src/index.ts src/types.ts --format cjs,esm --dts --watch"
+  },
+  "keywords": [
+    "agent-gateway",
+    "sm2",
+    "gm",
+    "cryptography"
+  ],
+  "author": "",
+  "license": "Apache-2.0",
+  "peerDependencies": {
+    "axios": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.41",
+    "axios": "^1.16.1",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "axios": "^1.7.2",
+    "sm-crypto": "^0.4.0"
+  }
+}

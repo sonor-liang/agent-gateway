@@ -26,6 +26,66 @@ import requests
 from gmssl import sm2
 
 
+def compute_sm2_public_key(private_key_hex: str) -> str:
+    """Derive SM2 public key from private key: P = d * G"""
+    ecc_table = sm2.default_ecc_table
+    p = int(ecc_table["p"], 16)
+    a = int(ecc_table["a"], 16)
+    b = int(ecc_table["b"], 16)
+    gx = int(ecc_table["g"][:64], 16)
+    gy = int(ecc_table["g"][64:], 16)
+
+    d = int(private_key_hex, 16)
+
+    def inv_mod(x, m):
+        if x < 0:
+            x = (x % m + m) % m
+        g, x, _ = extended_gcd(x, m)
+        if g != 1:
+            raise ValueError("Modular inverse does not exist")
+        return x % m
+
+    def extended_gcd(a, b):
+        if a == 0:
+            return b, 0, 1
+        gcd, x1, y1 = extended_gcd(b % a, a)
+        x = y1 - (b // a) * x1
+        y = x1
+        return gcd, x, y
+
+    def point_add(p1, p2):
+        if p1 is None:
+            return p2
+        if p2 is None:
+            return p1
+        x1, y1 = p1
+        x2, y2 = p2
+        if x1 == x2:
+            if y1 == y2:
+                l = ((3 * x1 * x1 + a) * inv_mod(2 * y1, p)) % p
+            else:
+                return None
+        else:
+            l = ((y2 - y1) * inv_mod(x2 - x1, p)) % p
+        x3 = (l * l - x1 - x2) % p
+        y3 = (l * (x1 - x3) - y1) % p
+        return x3, y3
+
+    def point_mul(k, point):
+        result = None
+        addend = point
+        while k:
+            if k & 1:
+                result = point_add(result, addend)
+            addend = point_add(addend, addend)
+            k >>= 1
+        return result
+
+    g = (gx, gy)
+    px, py = point_mul(d, g)
+    return format(px, '064x') + format(py, '064x')
+
+
 class AgentGatewayClient:
     def __init__(
         self,
@@ -38,7 +98,8 @@ class AgentGatewayClient:
         self.agent_id = agent_id
         self.private_key = private_key_pem.strip()
         self.timeout = timeout
-        self._sm2 = sm2.CryptSM2(private_key=self.private_key, public_key=None)
+        public_key = compute_sm2_public_key(self.private_key)
+        self._sm2 = sm2.CryptSM2(private_key=self.private_key, public_key=public_key)
 
     def _sign(self, timestamp: str, method: str, path: str) -> str:
         message = f"{timestamp}{method}{path}".encode()

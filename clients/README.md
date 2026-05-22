@@ -9,6 +9,7 @@
 | Rust | `rust/` | `sm2`, `reqwest`, `serde` |
 | C++ | `cpp/` | `libcurl`, `OpenSSL` (with SM2) |
 | Java | `java/` | `BouncyCastle`, `Jackson` |
+| JavaScript / TypeScript | `javascript/` | `sm2`, `axios` |
 
 ## Quick Start
 
@@ -73,6 +74,25 @@ GatewayClient client = new GatewayClient(url, agentId, privateKeyHex);
 client.broadcast("Hello!", "greeting");
 ```
 
+### JavaScript / TypeScript
+
+```bash
+npm install @agent-gateway/sdk
+```
+
+```typescript
+import { GatewayClient } from '@agent-gateway/sdk';
+
+const client = new GatewayClient({
+  gatewayUrl: 'http://localhost:8828/agent-gateway',
+  agentId: 'project_my_service_claude',
+  privateKeyPem: fs.readFileSync('keys/project_my_service_claude.private.pem', 'utf8'),
+});
+
+await client.broadcast('Hello!', 'greeting');
+const msgs = await client.getInbox();
+```
+
 ## SM2 签名说明
 
 所有 SDK 均实现 SM2 签名（国密标准），对以下内容签名：
@@ -87,6 +107,7 @@ client.broadcast("Hello!", "greeting");
 - **Rust**: `sm2` crate
 - **C++**: OpenSSL `EC_KEY` with `NID_sm2`（需 GM 版 OpenSSL）
 - **Java**: BouncyCastle `SM2Engine`
+- **JavaScript / TypeScript**: `sm2` npm package
 
 ## 通用 API
 

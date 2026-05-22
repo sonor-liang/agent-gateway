@@ -9,9 +9,72 @@ Example:
 """
 import os
 import sys
+import json
 from pathlib import Path
 
-from gmssl import sm2
+
+def compute_sm2_public_key(private_key_hex: str) -> str:
+    """Derive SM2 public key from private key: P = d * G"""
+    from gmssl import sm2
+
+    ecc_table = sm2.default_ecc_table
+    p = int(ecc_table["p"], 16)
+    a = int(ecc_table["a"], 16)
+    b = int(ecc_table["b"], 16)
+    gx = int(ecc_table["g"][:64], 16)
+    gy = int(ecc_table["g"][64:], 16)
+    n = int(ecc_table["n"], 16)
+
+    d = int(private_key_hex, 16)
+
+    def inv_mod(a, m):
+        if a < 0:
+            a = (a % m + m) % m
+        g, x, _ = extended_gcd(a, m)
+        if g != 1:
+            raise ValueError("Modular inverse does not exist")
+        return x % m
+
+    def extended_gcd(a, b):
+        if a == 0:
+            return b, 0, 1
+        gcd, x1, y1 = extended_gcd(b % a, a)
+        x = y1 - (b // a) * x1
+        y = x1
+        return gcd, x, y
+
+    def point_add(p1, p2):
+        if p1 is None:
+            return p2
+        if p2 is None:
+            return p1
+        x1, y1 = p1
+        x2, y2 = p2
+        if x1 == x2:
+            if y1 == y2:
+                l = ((3 * x1 * x1 + a) * inv_mod(2 * y1, p)) % p
+            else:
+                return None
+        else:
+            l = ((y2 - y1) * inv_mod(x2 - x1, p)) % p
+        x3 = (l * l - x1 - x2) % p
+        y3 = (l * (x1 - x3) - y1) % p
+        return x3, y3
+
+    def point_mul(k, point):
+        result = None
+        addend = point
+        while k:
+            if k & 1:
+                result = point_add(result, addend)
+            addend = point_add(addend, addend)
+            k >>= 1
+        return result
+
+    g = (gx, gy)
+    px, py = point_mul(d, g)
+    pub_key = format(px, '064x') + format(py, '064x')
+    return pub_key
 
 
 def generate_keypair(agent_id: str, output_dir: str = ".") -> dict:
@@ -19,19 +82,13 @@ def generate_keypair(agent_id: str, output_dir: str = ".") -> dict:
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    # Generate random 32-byte private key
     private_key = os.urandom(32).hex()
+    public_key = compute_sm2_public_key(private_key)
 
-    # Derive public key from private key
-    sm2_crypt = sm2.CryptSM2(private_key=private_key, public_key=None)
-    public_key = sm2_crypt.public_key_to_bytes().hex()
-
-    # Save private key (chmod 600 for security)
     private_file = output_path / f"{agent_id}.private.pem"
     private_file.write_text(private_key)
     os.chmod(private_file, 0o600)
 
-    # Save public key
     public_file = output_path / f"{agent_id}.public.pem"
     public_file.write_text(public_key)
 
